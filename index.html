@@ -125,7 +125,7 @@ input:disabled,button:disabled{opacity:.55;cursor:not-allowed}
 <div class="topbar" id="topbar"></div>
 <header class="site"><div class="wrap">
   <div class="headrow">
-    <button class="brand" data-go="home"><span class="logo">A</span><span><b id="brandName">Aura Academy</b><small id="brandTag"></small></span></button>
+    <button class="brand" data-go="home"><span class="logo" id="logoMark">A</span><span><b id="brandName">Aura Academy</b><small id="brandTag"></small></span></button>
     <nav class="main" id="mainNav"></nav>
     <button class="burger" id="burger" aria-label="মেনু">☰</button>
   </div>
@@ -196,66 +196,96 @@ try{DB=JSON.parse(localStorage.getItem(LS_KEY))||seed()}catch(e){DB=seed()}
    localStorage cache theke chole, online hole abar sync hoy. */
 var SUPA_URL="https://dlwxlsthpwszlfjghisx.supabase.co";
 var SUPA_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRsd3hsc3RocHdzemxmamdoaXN4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgyMTA4NzEsImV4cCI6MjExMzc4Njg3MX0.ciLCa5FcnbL0pee4wtCYy710ArCvqQ8TvA83YZuxxN4";
-var syncState="loading",supaReady=false,syncTimer=null,syncInFlight=false,localDirty=false;
+var syncState="loading",supaReady=false,syncTimer=null,localDirty=false;
+var pushChain=Promise.resolve(),lastPushed="",retryDelay=5000,readyWaiters=[];
 try{localDirty=localStorage.getItem("auraSyncPending")==="1"}catch(e){}
 var pendingAtStart=localDirty; /* ager session-er offline change baki ache kina */
 function cacheLocal(){try{localStorage.setItem(LS_KEY,JSON.stringify(DB))}catch(e){}}
 function syncLabel(){return syncState==="online"?"🟢 অনলাইনে সেভ হয়েছে (Saved online)":
  syncState==="saving"?"🟡 অনলাইনে সেভ হচ্ছে…":
- syncState==="offline"?"🔴 অফলাইন — এই ব্রাউজারে সেভ আছে, অনলাইন হলে sync হবে (Offline)":
+ syncState==="offline"?"🔴 অফলাইন — এই ব্রাউজারে সেভ আছে, ইন্টারনেট এলেই নিজে নিজে অনলাইনে sync হবে (Offline)":
  "🟡 ডেটা লোড হচ্ছে…"}
-function setSync(st){syncState=st;var el=document.getElementById("syncStatus");if(el)el.textContent=syncLabel()}
+function setSync(st){syncState=st;
+ document.querySelectorAll("[data-sync-status]").forEach(function(el){el.textContent=syncLabel()})}
+function markReady(){supaReady=true;
+ readyWaiters.splice(0).forEach(function(r){r()})}
 function supaHeaders(extra){var h={apikey:SUPA_KEY,Authorization:"Bearer "+SUPA_KEY};
  if(extra)Object.keys(extra).forEach(function(k){h[k]=extra[k]});return h}
 function supaFetch(url,opts){opts=opts||{};
  if(window.AbortController){var ctl=new AbortController();opts.signal=ctl.signal;
-  setTimeout(function(){ctl.abort()},15000)}
+  var timer=setTimeout(function(){ctl.abort()},15000);
+  return fetch(url,opts).then(function(r){clearTimeout(timer);return r},
+   function(e){clearTimeout(timer);throw e})}
  return fetch(url,opts)}
-function pushRemote(){
- if(syncInFlight)return; /* cholti save shesh hole notun change thakle abar pathano hobe */
- syncInFlight=true;setSync("saving");
+function markDirty(){localDirty=true;
+ try{localStorage.setItem("auraSyncPending","1")}catch(e){}}
+function clearDirty(){localDirty=false;retryDelay=5000;
+ try{localStorage.removeItem("auraSyncPending")}catch(e){}}
+function scheduleRetry(){clearTimeout(syncTimer);
+ syncTimer=setTimeout(function(){if(localDirty&&supaReady)pushRemote()},retryDelay);
+ retryDelay=Math.min(retryDelay*2,30000)}
+function doPush(){
  var snapshot=JSON.stringify(DB);
+ if(snapshot===lastPushed){if(localDirty)clearDirty();setSync("online");
+  return Promise.resolve(true)}
+ setSync("saving");
  var body=JSON.stringify({id:"main",data:DB,updated_at:new Date().toISOString()});
  var opts={method:"POST",headers:supaHeaders({"Content-Type":"application/json",
   Prefer:"resolution=merge-duplicates,return=minimal"}),body:body};
  if(body.length<60000)opts.keepalive=true;
- supaFetch(SUPA_URL+"/rest/v1/aura_data",opts).then(function(r){
+ return supaFetch(SUPA_URL+"/rest/v1/aura_data",opts).then(function(r){
   if(!r.ok)throw new Error("HTTP "+r.status);
-  syncInFlight=false;
-  if(JSON.stringify(DB)!==snapshot){pushRemote();return}
-  localDirty=false;try{localStorage.removeItem("auraSyncPending")}catch(e){}
-  setSync("online");
- }).catch(function(){syncInFlight=false;setSync("offline")})}
-function scheduleSync(){clearTimeout(syncTimer);syncTimer=setTimeout(pushRemote,700)}
-function save(){cacheLocal();localDirty=true;
- try{localStorage.setItem("auraSyncPending","1")}catch(e){}
- if(supaReady)scheduleSync();else setSync("saving")}
+  lastPushed=snapshot;
+  /* save cholar majhe abar change hole shetao ekhoni pathiye dao */
+  if(JSON.stringify(DB)!==snapshot)return doPush();
+  clearDirty();setSync("online");return true;
+ }).catch(function(){setSync("offline");scheduleRetry();return false})}
+function pushRemote(){
+ /* ekta save cholle porerta line-e thake — kono change hariye jay na.
+    Promise-ta resolve hoy asol online save shesh hole (true) ba fail hole (false). */
+ var run=function(){return doPush()};
+ pushChain=pushChain.then(run,run);
+ return pushChain}
+function save(){
+ DB._ts=Date.now(); /* konta notun, load-er somoy bojhar jonno */
+ cacheLocal();markDirty();
+ if(supaReady)return pushRemote();
+ setSync("saving");
+ /* online data load shesh holei pathano hobe — loadRemote() ei change muchbe na */
+ return new Promise(function(resolve){readyWaiters.push(function(){
+  resolve(localDirty?pushRemote():true)})})}
 function loadRemote(){
- supaFetch(SUPA_URL+"/rest/v1/aura_data?id=eq.main&select=data",{headers:supaHeaders()})
+ supaFetch(SUPA_URL+"/rest/v1/aura_data?id=eq.main&select=data,updated_at",{headers:supaHeaders()})
  .then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})
  .then(function(rows){
-  supaReady=true;
-  var remote=rows&&rows[0]&&rows[0].data;
-  if(remote&&remote.settings&&!pendingAtStart){
-   /* Online data-i asol. Load howar age muhurte kora edit purono data-r upor
-      hole seta diye online data muchbo na. */
-   var editedDuringLoad=localDirty;
-   localDirty=false;try{localStorage.removeItem("auraSyncPending")}catch(e){}
-   var displayed=JSON.stringify(DB);
-   DB=remote;var raw=JSON.stringify(DB);migrate();cacheLocal();
-   if(editedDuringLoad)toast("অনলাইন ডেটা লোড হয়েছে — আপনার শেষ পরিবর্তনটি আবার করুন।");
-   if(JSON.stringify(DB)!==displayed){
-    if(currentStudentId&&!DB.students.some(function(x){return x.id===currentStudentId}))currentStudentId=null;
-    render()}
-   if(JSON.stringify(DB)!==raw)pushRemote();else setSync("online");
-  }else{
-   /* Row nai (prothombar) ba offline-e kora change baki ache — ekhonkar data-i online-e tule dao */
-   migrate();cacheLocal();pushRemote();
-  }
- }).catch(function(){supaReady=true;setSync("offline")})}
+  var row=rows&&rows[0],remote=row&&row.data;
+  markReady();
+  if(!remote||!remote.settings){migrate();save();return} /* prothombar — ekhonkar data-i online-e tolo */
+  var remoteTs=Math.max(Number(remote._ts)||0,Date.parse(row.updated_at)||0);
+  var localTs=Number(DB._ts)||0;
+  var unsynced=localDirty||pendingAtStart;
+  /* Ei browser-e online-e na-pouchano change thakle shetai rakho — online-er
+     purono data diye notun change (jemon Settings) muchbe na. Shudhu online
+     data sotti-i onek notun hole (onno device theke pore change) shetai nao. */
+  var keepLocal=unsynced?!(localTs&&remoteTs>localTs+120000)
+                        :(localTs>remoteTs+120000);
+  if(keepLocal){migrate();save();return}
+  var displayed=JSON.stringify(DB);
+  var droppedUnsynced=unsynced&&displayed!==JSON.stringify(remote);
+  DB=remote;var raw=JSON.stringify(DB);migrate();
+  lastPushed=raw;clearDirty();cacheLocal();
+  if(JSON.stringify(DB)!==displayed){
+   if(currentStudentId&&!DB.students.some(function(x){return x.id===currentStudentId}))currentStudentId=null;
+   render()}
+  if(JSON.stringify(DB)!==raw)save();else setSync("online");
+  if(droppedUnsynced)toast("অনলাইনে আরও নতুন ডেটা ছিল — সেটাই লোড হয়েছে। দরকার হলে পরিবর্তনটি আবার করুন।");
+ }).catch(function(){markReady();setSync("offline");
+  if(localDirty)scheduleRetry()})}
 window.addEventListener("online",function(){if(localDirty&&supaReady)pushRemote()});
 document.addEventListener("visibilitychange",function(){
- if(document.hidden&&localDirty&&supaReady){clearTimeout(syncTimer);pushRemote()}});
+ if(document.hidden&&localDirty&&supaReady)pushRemote()});
+window.addEventListener("pagehide",function(){
+ if(localDirty&&supaReady)pushRemote()});
 function uniqueStudentId(base,exceptId){
  base=String(base||"AURA").toUpperCase().replace(/[^A-Z0-9]/g,"")||"AURA";
  var cand=base,n=2;
@@ -263,12 +293,11 @@ function uniqueStudentId(base,exceptId){
  return cand}
 function migrate(){
  if(!DB.settings)DB.settings=seed().settings;
- /* পুরনো সেভ করা ডেটা / Import করা ব্যাকআপে আগের লম্বা নাম থাকলে সব জায়গায় শুধু "Aura Academy" করে দেওয়া হয় */
- (function fixName(o){if(!o||typeof o!=="object")return;
-  Object.keys(o).forEach(function(k){var v=o[k];
-   if(typeof v==="string")o[k]=v.replace(/Aura Academy\s+Management/gi,"Aura Academy");
-   else fixName(v)})})(DB);
- if(!DB.settings.name)DB.settings.name="Aura Academy";
+ /* Settings-e admin ja likhben tai thakbe — ekhane naam ba onno totho
+    jor kore bodlano hoy na. Shudhu kono field ekebare na thakle default boshe. */
+ var sd=seed().settings;
+ Object.keys(sd).forEach(function(k){if(DB.settings[k]==null)DB.settings[k]=sd[k]});
+ if(!String(DB.settings.name).trim())DB.settings.name="Aura Academy";
  if(DB.settings.adminPassword==="admin123")DB.settings.adminPassword=""; /* jana default password bondho — prothombar nije set korte hobe */
  ["departments","classes","subjects","teachers","students","exams","results","notices","blog","faqs","applications","payments","notes","attendance"].forEach(function(k){if(!Array.isArray(DB[k]))DB[k]=[]});
  DB.students.forEach(function(st){
@@ -296,12 +325,15 @@ function renderChrome(){
  var s=DB.settings;
  $("topbar").textContent="📞 "+s.phone+"  •  ✉️ "+s.email;
  $("brandName").textContent=s.name;$("brandTag").textContent=s.tagline;
+ $("logoMark").textContent=(String(s.name||"A").trim().charAt(0)||"A").toUpperCase();
  document.title=s.name;
+ var md=document.querySelector('meta[name="description"]');
+ if(md)md.setAttribute("content",s.name+" — অনলাইন ভর্তি, নোটিশ, রেজাল্ট ও স্কুল তথ্য।");
  var navHtml=NAV.map(function(n){return '<button data-go="'+n[0]+'" class="'+(view===n[0]?"on ":"")+(n[0]==="student"?"studentbtn":"")+'">'+n[1]+"</button>"}).join("");
  $("mainNav").innerHTML=navHtml;$("mobileMenu").innerHTML=navHtml;
  $("foot").innerHTML=
   '<div><h4>'+esc(s.name)+'</h4><p>'+esc(s.tagline)+'<br>'+esc(s.address)+'<br>📞 '+esc(s.phone)+'<br>✉️ '+esc(s.email)+'</p>'+
-  '<p id="syncStatus" style="font-size:13px;opacity:.85;margin:10px 0 0">'+syncLabel()+'</p></div>'+
+  '<p id="syncStatus" data-sync-status style="font-size:13px;opacity:.85;margin:10px 0 0">'+syncLabel()+'</p></div>'+
   '<div><h4>দ্রুত লিংক</h4>'+NAV.map(function(n){return '<button class="link'+(n[0]==="student"?" studentbtn":"")+'" data-go="'+n[0]+'">'+n[1]+"</button>"}).join("")+'</div>';
 }
 function go(v){view=v;$("mobileMenu").classList.remove("open");render();window.scrollTo(0,0)}
@@ -574,7 +606,7 @@ function vStudent(){
 function docFragment(type,stu){
  var s=DB.settings,today=todayStr();
  var head='<div style="text-align:center;border-bottom:3px double #123a5f;padding-bottom:12px;margin-bottom:16px">'+
-  '<div style="width:54px;height:54px;border-radius:14px;background:linear-gradient(135deg,#123a5f,#0e7c7b);color:#fff;display:inline-grid;place-items:center;font-size:26px;font-weight:700">A</div>'+
+  '<div style="width:54px;height:54px;border-radius:14px;background:linear-gradient(135deg,#123a5f,#0e7c7b);color:#fff;display:inline-grid;place-items:center;font-size:26px;font-weight:700">'+esc((String(s.name||"A").trim().charAt(0)||"A").toUpperCase())+'</div>'+
   '<div style="font-size:24px;font-weight:700;color:#123a5f;margin-top:6px">'+esc(s.name)+'</div>'+
   '<div style="color:#5b6b7c;font-size:14px">'+esc(s.tagline)+"<br>"+esc(s.address)+" • 📞 "+esc(s.phone)+" • ✉️ "+esc(s.email)+"</div></div>";
  var sign='<div style="display:flex;justify-content:space-between;gap:20px;margin-top:56px;flex-wrap:wrap">'+
@@ -772,16 +804,20 @@ function vExams(){
  '<p class="sub" style="margin-top:14px">শুধু <b>প্রকাশিত</b> পরীক্ষার রেজাল্টই শিক্ষার্থীরা Result পেজে দেখতে পারবে।</p>'}
 function vSettings(){var s=DB.settings;
  function f(name,label,val,type){return '<label class="f">'+label+'<input name="'+name+'" type="'+(type||"text")+'" value="'+esc(val)+'"></label>'}
- return '<div class="grid c2"><div class="card"><h3>স্কুলের তথ্য</h3><form id="settingsForm">'+
- f("name","স্কুলের নাম",s.name)+f("tagline","স্লোগান",s.tagline)+
- '<div class="row c2">'+f("phone","মোবাইল",s.phone)+f("email","ইমেইল",s.email)+"</div>"+
+ return '<div class="grid c2"><div class="card"><h3>স্কুলের তথ্য</h3>'+
+ '<p class="sub" style="margin-bottom:14px">এখানে যা বদলাবেন, সেভ করলেই হেডার, হোম পেজ, ফুটার, যোগাযোগ, Student Dashboard, ID কার্ড ও চিঠি — সব জায়গায় সঙ্গে সঙ্গে বদলে যাবে এবং অনলাইনে সেভ হবে।</p>'+
+ '<form id="settingsForm">'+
+ f("name","স্কুলের নাম *",s.name)+f("tagline","স্লোগান",s.tagline)+
+ '<div class="row c2">'+f("phone","মোবাইল",s.phone,"tel")+f("email","ইমেইল",s.email,"email")+"</div>"+
  f("address","ঠিকানা",s.address)+
  '<label class="f">হোম পেজের ঘোষণা<textarea name="notice">'+esc(s.notice)+"</textarea></label>"+
  '<div class="row c2">'+f("admissionFee","ভর্তি ফি (৳)",s.admissionFee,"number")+f("monthlyFee","মাসিক বেতন (৳)",s.monthlyFee,"number")+"</div>"+
  '<h3 style="margin-top:8px">পেমেন্ট নম্বর</h3>'+
- f("bkash","বিকাশ নম্বর",s.bkash)+f("nagad","নগদ নম্বর",s.nagad)+f("rocket","রকেট নম্বর",s.rocket)+
- f("adminPassword","Admin পাসওয়ার্ড",s.adminPassword,"password")+
- '<button class="btn" type="submit" style="width:100%">সেভ করুন</button></form></div>'+
+ f("bkash","বিকাশ নম্বর",s.bkash,"tel")+f("nagad","নগদ নম্বর",s.nagad,"tel")+f("rocket","রকেট নম্বর",s.rocket,"tel")+
+ f("adminPassword","Admin পাসওয়ার্ড * (কমপক্ষে ৬ অক্ষর)",s.adminPassword,"password")+
+ '<button class="btn" type="submit" style="width:100%">সেভ করুন</button>'+
+ '<p data-sync-status style="font-size:13px;color:var(--dim);margin:12px 0 0;text-align:center">'+syncLabel()+'</p>'+
+ '</form></div>'+
  '<div><div class="card" style="margin-bottom:14px"><h3>ব্যাকআপ (Export / Import)</h3>'+
  '<p style="margin-bottom:12px">সব ডেটা এক ফাইলে ডাউনলোড করে রাখুন। অন্য ব্রাউজার বা মোবাইলে Import করলেই সব ফিরে আসবে।</p>'+
  '<div class="actions"><button class="btn" data-act="export">⬇️ ব্যাকআপ ডাউনলোড (JSON)</button>'+
@@ -898,7 +934,19 @@ function bindForms(){
   DB.settings.adminPassword=d.pw1;save();adminLockClear();isAdmin=true;adminTab="dashboard";render();
   toast("Admin পাসওয়ার্ড সেট হয়েছে ✅ স্বাগতম!")};
  if(f=$("settingsForm"))f.onsubmit=function(e){e.preventDefault();var d=formData(e.target);
-  Object.keys(d).forEach(function(k){DB.settings[k]=d[k]});save();render();toast("সেটিংস সেভ হয়েছে ✅")};
+  Object.keys(d).forEach(function(k){d[k]=String(d[k]==null?"":d[k]).trim()});
+  if(!d.name){toast("স্কুলের নাম খালি রাখা যাবে না।");return}
+  if(String(d.adminPassword).length<6){toast("Admin পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে — পাসওয়ার্ডটি ঠিক করে আবার সেভ করুন।");return}
+  if(d.adminPassword==="admin123"){toast("এই সহজ পাসওয়ার্ডটি চলবে না — অন্য পাসওয়ার্ড দিন।");return}
+  Object.keys(d).forEach(function(k){DB.settings[k]=d[k]});
+  var p=save(); /* localStorage + Supabase-e ekhoni pathano hoy */
+  render(); /* header, hero, footer shoho puro page-e notun totho */
+  var btn=document.querySelector("#settingsForm [type=submit]");
+  if(btn){btn.disabled=true;btn.textContent="সেভ হচ্ছে…"}
+  p.then(function(ok){
+   if(btn&&document.contains(btn)){btn.disabled=false;btn.textContent="সেভ করুন"}
+   toast(ok?"সেটিংস সেভ হয়েছে ✅ সব জায়গায় আপডেট হয়েছে, অনলাইনেও সেভ হয়েছে।"
+           :"সেটিংস এই ব্রাউজারে সেভ হয়েছে, কিন্তু অনলাইনে পাঠানো যায়নি — ইন্টারনেট এলেই নিজে নিজে sync হবে।")})};
  if(f=$("itemForm"))f.onsubmit=function(e){e.preventDefault();var key=e.target.dataset.key,id=e.target.dataset.id,d=formData(e.target);
   var item;
   if(id){item=DB[key].find(function(x){return x.id===id});Object.assign(item,d)}
