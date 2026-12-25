@@ -83,16 +83,7 @@ nav.main button:hover{background:var(--alt);color:var(--text)}
 nav.main button.on{background:var(--navy);color:#fff}
 nav.main button.studentbtn{background:var(--accent);color:var(--onacc)}
 nav.main button.studentbtn.on{background:var(--navy);color:#fff}
-.syncpill{display:inline-flex;align-items:center;gap:6px;flex:none;border:1px solid var(--border);
- background:var(--alt);color:var(--dim);border-radius:999px;padding:5px 11px;
- font-size:12.5px;font-weight:700;min-height:36px}
-.syncpill .dot{width:9px;height:9px;border-radius:50%;background:var(--gold);flex:none}
-.syncpill.online .dot{background:#22c55e}
-.syncpill.offline{color:var(--danger);border-color:var(--danger)}
-.syncpill.offline .dot{background:var(--danger)}
-.syncpill.saving .dot{background:var(--gold);animation:pulse 1s ease-in-out infinite}
-@keyframes pulse{50%{opacity:.35}}
-@media(prefers-reduced-motion:reduce){.syncpill.saving .dot{animation:none}html{scroll-behavior:auto}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .installbtn{flex:none;background:linear-gradient(135deg,var(--gold),#e08a00);color:#3a2700;border:0;
  border-radius:12px;padding:8px 13px;font-weight:800;font-size:14px;box-shadow:var(--shadow-sm)}
 .burger{flex:none;background:var(--alt);border:1px solid var(--border);border-radius:12px;width:46px;font-size:20px}
@@ -107,8 +98,7 @@ nav.main button.studentbtn.on{background:var(--navy);color:#fff}
 .offlinebar.show{display:block}
 @media(prefers-color-scheme:dark){.offlinebar{background:#3a1714;border-color:#6e2b25;color:#f5b3ad}}
 @media(min-width:1024px){nav.main{display:flex}.burger{display:none}.mobilemenu{display:none!important}}
-@media(max-width:640px){.syncpill .synctext{display:none}.syncpill{padding:5px 10px;min-height:42px}
- .installbtn{width:46px;padding:8px 0;font-size:18px}.installbtn .installtxt{display:none}
+@media(max-width:640px){.installbtn{width:46px;padding:8px 0;font-size:18px}.installbtn .installtxt{display:none}
  .brand b{font-size:17px}.brand small{font-size:11.5px}
  .logo{width:43px;height:43px;border-radius:12px}.headrow{gap:7px}}
 
@@ -308,7 +298,6 @@ footer.site button.link.studentbtn{font-weight:800;color:#7dd3d8}
   <div class="headrow">
     <button class="brand" data-go="home"><span class="logo" id="logoMark">A</span><span><b id="brandName">Aura Academy</b><small id="brandTag"></small></span></button>
     <nav class="main" id="mainNav"></nav>
-    <button class="syncpill" id="syncPill" data-act="syncNow" title="Sync অবস্থা — চাপ দিলে এখনই sync হবে" aria-label="Sync অবস্থা"><span class="dot"></span><span class="synctext" data-sync-pill>লোড হচ্ছে…</span></button>
     <button class="installbtn" data-act="installApp" data-install-btn aria-label="অ্যাপ ইনস্টল করো">📱<span class="installtxt"> অ্যাপ ইনস্টল</span></button>
     <button class="burger" id="burger" aria-label="মেনু">☰</button>
   </div>
@@ -386,18 +375,9 @@ var pushChain=Promise.resolve(),lastPushed="",retryDelay=5000,readyWaiters=[],re
 try{localDirty=localStorage.getItem("auraSyncPending")==="1"}catch(e){}
 var pendingAtStart=localDirty; /* ager session-er offline change baki ache kina */
 function cacheLocal(){try{localStorage.setItem(LS_KEY,JSON.stringify(DB))}catch(e){}}
-function syncLabel(){return syncState==="online"?"🟢 অনলাইন — সব ডেটা সেভ হয়েছে (Online • Saved)":
- syncState==="saving"?"🟡 Sync হচ্ছে — অনলাইনে সেভ হচ্ছে…":
- syncState==="offline"?"🔴 অফলাইন — পরিবর্তন এই ডিভাইসে সেভ আছে, ইন্টারনেট এলেই নিজে নিজে আপডেট হবে (Offline)":
- "🟡 ডেটা লোড হচ্ছে…"}
-function syncShort(){return syncState==="online"?"অনলাইন ✓":
- syncState==="saving"?"Sync হচ্ছে…":
- syncState==="offline"?"অফলাইন":"লোড হচ্ছে…"}
+/* Sync status lekha dekhano hoy na — sync pichone nirobe chole.
+   Shudhu sotti offline hole offline warning bar-ta dekhay. */
 function setSync(st){syncState=st;
- document.querySelectorAll("[data-sync-status]").forEach(function(el){el.textContent=syncLabel()});
- document.querySelectorAll("[data-sync-pill]").forEach(function(el){el.textContent=syncShort()});
- var pill=document.getElementById("syncPill");
- if(pill)pill.className="syncpill "+st;
  var bar=document.getElementById("offlineBar");
  if(bar)bar.classList.toggle("show",st==="offline")}
 function markReady(){supaReady=true;
@@ -480,18 +460,12 @@ function loadRemote(){
    Internet ele (online event), proti 30 second-e, ar app-e fire ele
    pending change nije nije Supabase-e jay; pending na thakle
    onno device-er notun data nije nije neme ashe. */
-function syncNow(manual){
+function syncNow(){
  if(!supaReady){loadRemote();return}
- if(localDirty){pushRemote().then(function(ok){
-   if(manual)toast(ok?"Sync হয়েছে ✅ সব ডেটা অনলাইনে সেভ হয়েছে।"
-     :"এখনো অনলাইনে পাঠানো যায়নি — ইন্টারনেট এলেই নিজে নিজে sync হবে।")});return}
- loadRemote();
- if(manual)toast("সর্বশেষ ডেটা আনা হচ্ছে…")}
-window.addEventListener("online",function(){
- toast("🌐 ইন্টারনেট ফিরেছে — ডেটা sync হচ্ছে…");syncNow(false)});
-window.addEventListener("offline",function(){
- setSync("offline");
- toast("📴 অফলাইন — পরিবর্তন এই ডিভাইসে সেভ হবে, অনলাইন এলেই নিজে নিজে আপডেট হবে।")});
+ if(localDirty){pushRemote();return}
+ loadRemote()}
+window.addEventListener("online",function(){syncNow()});
+window.addEventListener("offline",function(){setSync("offline")});
 setInterval(function(){
  if(document.hidden)return;
  if(localDirty&&supaReady){pushRemote();return}
@@ -505,7 +479,7 @@ setInterval(function(){
 },30000);
 document.addEventListener("visibilitychange",function(){
  if(document.hidden){if(localDirty&&supaReady)pushRemote()}
- else syncNow(false)});
+ else syncNow()});
 window.addEventListener("pagehide",function(){
  if(localDirty&&supaReady)pushRemote()});
 function uniqueStudentId(base,exceptId){
@@ -603,7 +577,6 @@ function renderChrome(){
   return '<button data-go="'+n[0]+'" class="'+(view===n[0]?"on":"")+'"><span class="bic">'+n[1]+'</span>'+n[2]+"</button>"}).join("");
  $("foot").innerHTML=
   '<div><h4>'+esc(s.name)+'</h4><p>'+esc(s.tagline)+'<br>'+esc(s.address)+'<br>📞 '+esc(s.phone)+'<br>✉️ '+esc(s.email)+'</p>'+
-  '<p id="syncStatus" data-sync-status style="font-size:13px;opacity:.9;margin:10px 0 12px">'+syncLabel()+'</p>'+
   '<button class="btn gold small" data-act="installApp" data-install-btn>📱 অ্যাপ ইনস্টল করো (Install App)</button>'+
   '<p style="font-size:13px;opacity:.85;margin:10px 0 0">মোবাইলে ইনস্টল করে অফলাইনেও চালানো যাবে। অফলাইনে যা বদলাবেন, ইন্টারনেট এলেই নিজে নিজে আপডেট হয়ে যাবে।</p></div>'+
   '<div><h4>দ্রুত লিংক</h4>'+NAV.map(function(n){return '<button class="link'+(n[0]==="student"?" studentbtn":"")+'" data-go="'+n[0]+'">'+n[1]+"</button>"}).join("")+'</div>';
@@ -1097,7 +1070,6 @@ function vSettings(){var s=DB.settings;
  f("bkash","বিকাশ নম্বর",s.bkash,"tel")+f("nagad","নগদ নম্বর",s.nagad,"tel")+f("rocket","রকেট নম্বর",s.rocket,"tel")+
  f("adminPassword","Admin পাসওয়ার্ড * (কমপক্ষে ৬ অক্ষর)",s.adminPassword,"password")+
  '<button class="btn" type="submit" style="width:100%">সেভ করুন</button>'+
- '<p data-sync-status style="font-size:13px;color:var(--dim);margin:12px 0 0;text-align:center">'+syncLabel()+'</p>'+
  '</form></div>'+
  '<div><div class="card" style="margin-bottom:14px"><h3>ব্যাকআপ (Export / Import)</h3>'+
  '<p style="margin-bottom:12px">সব ডেটা এক ফাইলে ডাউনলোড করে রাখুন। অন্য ব্রাউজার বা মোবাইলে Import করলেই সব ফিরে আসবে।</p>'+
@@ -1230,7 +1202,7 @@ function bindForms(){
   if(btn){btn.disabled=true;btn.textContent="সেভ হচ্ছে…"}
   p.then(function(ok){
    if(btn&&document.contains(btn)){btn.disabled=false;btn.textContent="সেভ করুন"}
-   toast(ok?"সেটিংস সেভ হয়েছে ✅ সব জায়গায় আপডেট হয়েছে, অনলাইনেও সেভ হয়েছে।"
+   toast(ok?"সেটিংস সেভ হয়েছে ✅ সব জায়গায় আপডেট হয়েছে।"
            :"সেটিংস এই ব্রাউজারে সেভ হয়েছে, কিন্তু অনলাইনে পাঠানো যায়নি — ইন্টারনেট এলেই নিজে নিজে sync হবে।")})};
  if(f=$("itemForm"))f.onsubmit=function(e){e.preventDefault();var key=e.target.dataset.key,id=e.target.dataset.id,d=formData(e.target);
   var item;
@@ -1358,7 +1330,6 @@ document.addEventListener("click",function(e){
   save();render();return}
  var act2=t.dataset.act;
  if(act2==="installApp")installApp();
- else if(act2==="syncNow")syncNow(true);
  else if(act2==="closeModal")closeModal();
  else if(act2==="blogBack"){blogOpen=null;render()}
  else if(act2==="logout"){isAdmin=false;view="home";render();toast("লগআউট হয়েছে")}
