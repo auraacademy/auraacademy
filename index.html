@@ -115,6 +115,9 @@ footer.site button.link.studentbtn{font-weight:700;color:#7dd3d8}
 .kv small{display:block;color:var(--dim);font-size:13px}
 .kv b{font-size:16px}
 .codebox{font-size:30px;font-weight:700;letter-spacing:6px;text-align:center;background:var(--alt);border:1px solid var(--border);border-radius:12px;padding:12px;margin:12px 0}
+input:disabled,button:disabled{opacity:.55;cursor:not-allowed}
+.lockbar{background:#fdecea;border:1px solid #f0b3ae;color:#7a1a14;border-radius:12px;padding:12px 16px;margin:0 0 14px;font-weight:600}
+@media(prefers-color-scheme:dark){.lockbar{background:#3a1714;border-color:#6e2b25;color:#f5b3ad}}
 @media print{header.site,footer.site,.topbar,.no-print{display:none!important}}
 </style>
 </head>
@@ -666,8 +669,27 @@ var COLS={
    line:function(x){return[(x.date||"")+" • "+(x.status||""),x.note||""]}}
 };
 var ADMIN_TABS=[["dashboard","ড্যাশবোর্ড"],["applications","ভর্তি আবেদন"],["students","শিক্ষার্থী"],["teachers","শিক্ষক"],["departments","বিভাগ"],["subjects","বিষয়"],["classes","শ্রেণি"],["exams","পরীক্ষা ও রেজাল্ট"],["notices","নোটিশ"],["blog","ব্লগ"],["faqs","FAQ"],["payments","পেমেন্ট"],["notes","নোট"],["attendance","হাজিরা"],["settings","সেটিংস ও ব্যাকআপ"]];
+/* ===== Admin login lockout (shudhu ei device-e) =====
+   3 bar bhul password dile ei device-e 24 ghonta Admin Login bondho.
+   Attempts/lock-until localStorage-e thake, Supabase-e noy — tai
+   ek device lock hole onno device theke login kora jay. */
+var ADMIN_LOCK_KEY="auraAdminLockV1",ADMIN_MAX_FAILS=3,ADMIN_LOCK_MS=24*60*60*1000,adminLockTimer=null;
+function bnNum(n){return String(n).replace(/[0-9]/g,function(d){return "০১২৩৪৫৬৭৮৯"[d]})}
+function adminLockRead(){try{var o=JSON.parse(localStorage.getItem(ADMIN_LOCK_KEY))||{};
+ return{attempts:Number(o.attempts)||0,lockUntil:Number(o.lockUntil)||0}}catch(e){return{attempts:0,lockUntil:0}}}
+function adminLockWrite(o){try{localStorage.setItem(ADMIN_LOCK_KEY,JSON.stringify(o))}catch(e){}}
+function adminLockClear(){try{localStorage.removeItem(ADMIN_LOCK_KEY)}catch(e){}}
+function adminLockState(){var o=adminLockRead(),now=Date.now();
+ if(o.lockUntil&&o.lockUntil<=now){adminLockClear();return{attempts:0,lockUntil:0,locked:false,remainingMs:0}}
+ return{attempts:o.attempts,lockUntil:o.lockUntil,locked:o.lockUntil>now,remainingMs:Math.max(0,o.lockUntil-now)}}
+function adminLockRemainingText(ms){var s=Math.ceil(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),sec=s%60;
+ if(h>0)return bnNum(h)+" ঘণ্টা "+bnNum(m)+" মিনিট "+bnNum(sec)+" সেকেন্ড";
+ if(m>0)return bnNum(m)+" মিনিট "+bnNum(sec)+" সেকেন্ড";
+ return bnNum(sec)+" সেকেন্ড"}
+function adminLockMessage(st){return "🔒 এই ডিভাইস থেকে "+bnNum(ADMIN_MAX_FAILS)+" বার ভুল পাসওয়ার্ড দেওয়া হয়েছে, তাই এই ডিভাইসে Admin Login ২৪ ঘণ্টার জন্য বন্ধ আছে। আবার চেষ্টা করতে পারবেন "+adminLockRemainingText(st.remainingMs)+" পরে। অন্য ডিভাইস থেকে লগইন করা যাবে।"}
 function vAdminLogin(){
  var setup=!DB.settings.adminPassword;
+ var lock=setup?{attempts:0,locked:false,remainingMs:0}:adminLockState();
  return '<div class="wrap"><section class="block"><div class="card" style="max-width:440px;margin:0 auto">'+
  '<h2 class="sec">Admin Login</h2><p class="sub">'+(setup
   ?"প্রথমবার নিজের Admin পাসওয়ার্ড সেট করুন। এই পাসওয়ার্ড দিয়েই পরে লগইন করবেন — কাউকে দেবেন না।"
@@ -676,8 +698,13 @@ function vAdminLogin(){
   ?'<form id="adminSetupForm"><label class="f">নতুন Admin পাসওয়ার্ড *<input type="password" name="pw1" required placeholder="কমপক্ষে ৬ অক্ষর" autocomplete="new-password"></label>'+
    '<label class="f">পাসওয়ার্ড আবার *<input type="password" name="pw2" required autocomplete="new-password"></label>'+
    '<button class="btn" type="submit" style="width:100%">পাসওয়ার্ড সেট করে লগইন করুন</button></form>'
-  :'<form id="loginForm"><label class="f">পাসওয়ার্ড<input type="password" name="pw" required placeholder="পাসওয়ার্ড দিন" autocomplete="current-password"></label>'+
-   '<button class="btn" type="submit" style="width:100%">লগইন করুন</button></form>')+
+  :(lock.locked
+   ?'<div class="lockbar" id="adminLockMsg" role="alert">'+adminLockMessage(lock)+'</div>'+
+    '<form id="loginForm"><label class="f">পাসওয়ার্ড<input type="password" name="pw" disabled placeholder="লগইন বন্ধ আছে" autocomplete="current-password"></label>'+
+    '<button class="btn" type="submit" style="width:100%" disabled>লগইন করুন</button></form>'
+   :(lock.attempts>0?'<div class="lockbar" role="alert">⚠️ ভুল পাসওয়ার্ড '+bnNum(lock.attempts)+' বার হয়েছে। আর '+bnNum(ADMIN_MAX_FAILS-lock.attempts)+' বার ভুল হলে এই ডিভাইসে ২৪ ঘণ্টা Admin Login বন্ধ হয়ে যাবে।</div>':"")+
+    '<form id="loginForm"><label class="f">পাসওয়ার্ড<input type="password" name="pw" required placeholder="পাসওয়ার্ড দিন" autocomplete="current-password"></label>'+
+    '<button class="btn" type="submit" style="width:100%">লগইন করুন</button></form>'))+
  "</div></section></div>"}
 function adminShell(inner){
  return '<div class="wrap"><section class="block"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+
@@ -844,14 +871,31 @@ function bindForms(){
   lastResult=r||null;
   $("resOut").innerHTML=r?resultHtml(r)
    :'<p style="color:var(--danger);font-weight:600;margin-top:14px">এই রোলের ফলাফল পাওয়া যায়নি। পরীক্ষা ও রোল ঠিক আছে কিনা দেখুন, অথবা ফলাফল এখনো প্রকাশ হয়নি।</p>'};
+ clearInterval(adminLockTimer);adminLockTimer=null;
+ if($("adminLockMsg"))adminLockTimer=setInterval(function(){
+  var st=adminLockState(),el=$("adminLockMsg");
+  if(!el){clearInterval(adminLockTimer);adminLockTimer=null;return}
+  if(!st.locked){clearInterval(adminLockTimer);adminLockTimer=null;
+   if(view==="admin"&&!isAdmin){render();toast("Admin Login আবার চালু হয়েছে — এখন পাসওয়ার্ড দিয়ে লগইন করুন।")}return}
+  el.textContent=adminLockMessage(st)},1000);
  if(f=$("loginForm"))f.onsubmit=function(e){e.preventDefault();
-  if(DB.settings.adminPassword&&formData(e.target).pw===DB.settings.adminPassword){isAdmin=true;adminTab="dashboard";render();toast("স্বাগতম, Admin!")}
-  else toast("ভুল পাসওয়ার্ড। আবার চেষ্টা করুন।")};
+  var lock=adminLockState();
+  if(lock.locked){render();toast("এই ডিভাইসে Admin Login বন্ধ আছে। আবার চেষ্টা করতে পারবেন "+adminLockRemainingText(lock.remainingMs)+" পরে।");return}
+  if(DB.settings.adminPassword&&formData(e.target).pw===DB.settings.adminPassword){
+   adminLockClear();isAdmin=true;adminTab="dashboard";render();toast("স্বাগতম, Admin!")}
+  else{
+   var attempts=lock.attempts+1;
+   if(attempts>=ADMIN_MAX_FAILS){
+    adminLockWrite({attempts:attempts,lockUntil:Date.now()+ADMIN_LOCK_MS});
+    render();toast("৩ বার ভুল পাসওয়ার্ড — এই ডিভাইসে ২৪ ঘণ্টা Admin Login বন্ধ থাকবে।")}
+   else{
+    adminLockWrite({attempts:attempts,lockUntil:0});
+    render();toast("ভুল পাসওয়ার্ড। আর "+bnNum(ADMIN_MAX_FAILS-attempts)+" বার ভুল হলে এই ডিভাইসে ২৪ ঘণ্টা লগইন বন্ধ হয়ে যাবে।")}} };
  if(f=$("adminSetupForm"))f.onsubmit=function(e){e.preventDefault();var d=formData(e.target);
   if(String(d.pw1).length<6){toast("Admin পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।");return}
   if(d.pw1==="admin123"){toast("এই সহজ পাসওয়ার্ডটি চলবে না — অন্য পাসওয়ার্ড দিন।");return}
   if(d.pw1!==d.pw2){toast("দুইবার দেওয়া পাসওয়ার্ড মিলছে না।");return}
-  DB.settings.adminPassword=d.pw1;save();isAdmin=true;adminTab="dashboard";render();
+  DB.settings.adminPassword=d.pw1;save();adminLockClear();isAdmin=true;adminTab="dashboard";render();
   toast("Admin পাসওয়ার্ড সেট হয়েছে ✅ স্বাগতম!")};
  if(f=$("settingsForm"))f.onsubmit=function(e){e.preventDefault();var d=formData(e.target);
   Object.keys(d).forEach(function(k){DB.settings[k]=d[k]});save();render();toast("সেটিংস সেভ হয়েছে ✅")};
