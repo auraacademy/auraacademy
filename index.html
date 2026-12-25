@@ -202,6 +202,7 @@ h2.sec::before{content:"";width:6px;height:1.05em;border-radius:99px;flex:none;
 /* forms */
 form .row{display:grid;gap:0 12px}
 @media(min-width:640px){form .row.c2{grid-template-columns:1fr 1fr}}
+[data-dept-field][hidden]{display:none!important}
 label.f{display:block;font-weight:700;font-size:14.5px;margin-bottom:13px}
 label.f input,label.f select,label.f textarea{display:block;width:100%;margin-top:6px;
  padding:12px 13px;border:1.5px solid var(--border);border-radius:12px;
@@ -331,10 +332,10 @@ function seed(){return {
  subjects:[{id:"s1",name:"বাংলা",code:"101",full:100},{id:"s2",name:"ইংরেজি",code:"107",full:100},{id:"s3",name:"গণিত",code:"109",full:100},{id:"s4",name:"বিজ্ঞান",code:"127",full:100},{id:"s5",name:"সমাজ বিজ্ঞান",code:"150",full:100},{id:"s6",name:"ধর্ম ও নৈতিক শিক্ষা",code:"111",full:100}],
  teachers:[{id:"t1",name:"মোঃ রফিকুল ইসলাম",subject:"গণিত",phone:"01700000000"},{id:"t2",name:"ফারহানা আক্তার",subject:"ইংরেজি",phone:"01700000000"},{id:"t3",name:"তানভীর হোসেন",subject:"বিজ্ঞান",phone:"01700000000"}],
   students:[
-  {id:"st1",studentId:"AURA101",password:"",email:"arif.hasan@example.com",name:"আরিফ হোসেন",roll:"101",classId:"c5",guardian:"মোঃ জসিম উদ্দিন",phone:"01700000000",dob:"2011-03-14",admissionDate:"2026-01-05",address:"ঢাকা, বাংলাদেশ"},
-  {id:"st2",studentId:"AURA102",password:"",email:"nusrat.jahan@example.com",name:"নুসরাত জাহান",roll:"102",classId:"c5",guardian:"মোঃ কামাল হোসেন",phone:"01700000000",dob:"2011-07-22",admissionDate:"2026-01-05",address:"ঢাকা, বাংলাদেশ"},
-  {id:"st3",studentId:"AURA103",password:"",email:"sakib.rahman@example.com",name:"সাকিব রহমান",roll:"103",classId:"c5",guardian:"মোঃ সেলিম রহমান",phone:"01700000000",dob:"2011-11-02",admissionDate:"2026-01-06",address:"ঢাকা, বাংলাদেশ"},
-  {id:"st4",studentId:"AURA201",password:"",email:"mim.aktar@example.com",name:"মিম আক্তার",roll:"201",classId:"c4",guardian:"মোঃ হাবিবুর রহমান",phone:"01700000000",dob:"2012-05-18",admissionDate:"2026-01-07",address:"ঢাকা, বাংলাদেশ"}],
+  {id:"st1",studentId:"AURA101",password:"",email:"arif.hasan@example.com",name:"আরিফ হোসেন",roll:"101",classId:"c5",department:"বিজ্ঞান (Science)",guardian:"মোঃ জসিম উদ্দিন",phone:"01700000000",dob:"2011-03-14",admissionDate:"2026-01-05",address:"ঢাকা, বাংলাদেশ"},
+  {id:"st2",studentId:"AURA102",password:"",email:"nusrat.jahan@example.com",name:"নুসরাত জাহান",roll:"102",classId:"c5",department:"মানবিক (Humanities)",guardian:"মোঃ কামাল হোসেন",phone:"01700000000",dob:"2011-07-22",admissionDate:"2026-01-05",address:"ঢাকা, বাংলাদেশ"},
+  {id:"st3",studentId:"AURA103",password:"",email:"sakib.rahman@example.com",name:"সাকিব রহমান",roll:"103",classId:"c5",department:"ব্যবসায় শিক্ষা (Business)",guardian:"মোঃ সেলিম রহমান",phone:"01700000000",dob:"2011-11-02",admissionDate:"2026-01-06",address:"ঢাকা, বাংলাদেশ"},
+  {id:"st4",studentId:"AURA201",password:"",email:"mim.aktar@example.com",name:"মিম আক্তার",roll:"201",classId:"c4",department:"বিজ্ঞান (Science)",guardian:"মোঃ হাবিবুর রহমান",phone:"01700000000",dob:"2012-05-18",admissionDate:"2026-01-07",address:"ঢাকা, বাংলাদেশ"}],
  exams:[{id:"e1",name:"অর্ধবার্ষিক পরীক্ষা ২০২৬",classId:"c5",published:true},{id:"e2",name:"বার্ষিক পরীক্ষা ২০২৬",classId:"c5",published:false}],
  results:[
   {id:"r1",examId:"e1",studentId:"st1",marks:{"বাংলা":82,"ইংরেজি":76,"গণিত":91,"বিজ্ঞান":88,"সমাজ বিজ্ঞান":79,"ধর্ম ও নৈতিক শিক্ষা":94}},
@@ -522,9 +523,14 @@ function migrate(){
  if(DB.settings.adminPassword==="admin123")DB.settings.adminPassword=""; /* jana default password bondho — prothombar nije set korte hobe */
  ["departments","classes","subjects","teachers","students","exams","results","notices","blog","faqs","applications","payments","notes","attendance"].forEach(function(k){if(!Array.isArray(DB[k]))DB[k]=[]});
  DB.students.forEach(function(st){
+  if(!hasDepartment(st.classId))st.department="";
+  else if(st.department==null)st.department="";
   if(!st.studentId)st.studentId=uniqueStudentId("AURA"+(st.roll||""),st.id);
   if(st.password==null||st.password===st.studentId)st.password=""; /* khali mane prothom password Student ID-i */
   if(st.email==null)st.email=""});
+ DB.applications.forEach(function(a){
+  if(!hasDepartment(a.classId))a.department="";
+  else if(a.department==null)a.department=""});
  DB.payments.forEach(function(p){
   if(!p.studentId){var st=DB.students.find(function(x){return String(x.roll)===String(p.roll)&&x.name===p.studentName})||
    DB.students.find(function(x){return String(x.roll)===String(p.roll)});
@@ -540,6 +546,45 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){retur
 function $(id){return document.getElementById(id)}
 function toast(m){var t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(function(){t.style.display="none"},3400)}
 function className(id){var c=DB.classes.find(function(x){return x.id===id});return c?c.name+(c.section?" ("+c.section+")":""):"—"}
+/* Bibhag (department) shudhu nobom shreni theke upore. Shostho, soptom,
+   oshtom shrenite (6,7,8) kono jaygay-i bibhag dekhano hobe na. */
+function classLevel(classId){
+ var c=DB.classes.find(function(x){return x.id===classId});
+ var name=String(c?c.name:(classId||""));
+ var bn={"প্রথম":1,"দ্বিতীয়":2,"তৃতীয়":3,"চতুর্থ":4,"পঞ্চম":5,"ষষ্ঠ":6,"সপ্তম":7,"অষ্টম":8,"নবম":9,"দশম":10,"একাদশ":11,"দ্বাদশ":12};
+ for(var k in bn)if(name.indexOf(k)>-1)return bn[k];
+ var digits=name.replace(/[০-৯]/g,function(d){return "০১২৩৪৫৬৭৮৯".indexOf(d)});
+ var m=digits.match(/\d+/);
+ if(m)return parseInt(m[0],10);
+ var en=name.toLowerCase();
+ var words={first:1,second:2,third:3,fourth:4,fifth:5,sixth:6,seventh:7,eighth:8,ninth:9,tenth:10,eleventh:11,twelfth:12,
+  six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
+ for(var w in words)if(new RegExp("\\b"+w+"\\b").test(en))return words[w];
+ if(/\bix\b/.test(en))return 9;
+ if(/\bxii\b/.test(en))return 12;
+ if(/\bxi\b/.test(en))return 11;
+ if(/\bx\b/.test(en))return 10;
+ return null}
+function hasDepartment(classId){var lv=classLevel(classId);return lv==null?true:lv>=9}
+function deptOf(person){return person&&hasDepartment(person.classId)?String(person.department||""):""}
+function deptOptions(sel){return DB.departments.map(function(d){
+ return '<option'+(d.name===sel?" selected":"")+">"+esc(d.name)+"</option>"}).join("")}
+function deptFieldHtml(sel,classId){
+ var show=hasDepartment(classId);
+ return '<label class="f" data-dept-field'+(show?"":" hidden")+'>বিভাগ (নবম শ্রেণি থেকে)<select name="department"'+(show?"":" disabled")+">"+deptOptions(sel)+"</select></label>"}
+function bindDeptToggle(form){
+ if(!form)return;
+ var cls=form.querySelector('select[name="classId"]');
+ var wrap=form.querySelector("[data-dept-field]");
+ if(!cls||!wrap)return;
+ var sel=wrap.querySelector('select[name="department"]');
+ function sync(){
+  var show=hasDepartment(cls.value);
+  wrap.hidden=!show;
+  if(sel)sel.disabled=!show;
+  var row=wrap.parentElement;
+  if(row&&row.classList.contains("row"))row.style.gridTemplateColumns=show?"":"1fr"}
+ cls.addEventListener("change",sync);sync()}
 function grade(m){if(m>=80)return["A+",5];if(m>=70)return["A",4];if(m>=60)return["A-",3.5];if(m>=50)return["B",3];if(m>=40)return["C",2];if(m>=33)return["D",1];return["F",0]}
 var NAV=[["home","হোম"],["admission","ভর্তি"],["notices","নোটিশ"],["blog","ব্লগ"],["result","রেজাল্ট"],["faq","জিজ্ঞাসা"],["contact","যোগাযোগ"],["student","Student Login"],["admin","Admin Login"]];
 function renderChrome(){
@@ -579,7 +624,7 @@ function vHome(){var s=DB.settings;
   '<div class="stat"><b>'+DB.students.length+'</b><span>শিক্ষার্থী</span></div>'+
   '<div class="stat"><b>'+DB.teachers.length+'</b><span>শিক্ষক</span></div>'+
   '<div class="stat"><b>'+DB.classes.length+'</b><span>শ্রেণি</span></div>'+
-  '<div class="stat"><b>'+DB.departments.length+'</b><span>বিভাগ</span></div></div>'+
+  '<div class="stat"><b>'+DB.departments.length+'</b><span>বিভাগ (নবম+)</span></div></div>'+
  (s.notice?'<div class="noticebar">📢 '+esc(s.notice)+'</div>':"")+
  '<section class="block"><h2 class="sec">দ্রুত সেবা</h2><p class="sub">যা দরকার, এক ক্লিকেই।</p><div class="grid c3">'+
   [["📝","ভর্তি আবেদন","ফর্ম পূরণ করলেই Tracking ID পাবেন।","admission","আবেদন করুন"],
@@ -594,8 +639,8 @@ function vHome(){var s=DB.settings;
  '<section class="block"><h2 class="sec">আমাদের শিক্ষক</h2><p class="sub">অভিজ্ঞ শিক্ষকমণ্ডলী।</p><div class="grid c3">'+
   DB.teachers.map(function(t){return '<div class="card teacher"><div class="avatar">'+esc(String(t.name||"?").trim().charAt(0))+'</div><div><h3>'+esc(t.name)+'</h3><p>'+esc(t.subject)+'<br>📞 '+esc(t.phone)+'</p></div></div>'}).join("")+
  '</div></section>'+
- '<section class="block"><h2 class="sec">বিভাগ ও শ্রেণি</h2><p class="sub">যেসব বিভাগ ও শ্রেণিতে পড়ানো হয়।</p><div class="grid c2">'+
-  '<div class="card"><h3>বিভাগ</h3><p>'+DB.departments.map(function(d){return esc(d.name)}).join("<br>")+'</p></div>'+
+ '<section class="block"><h2 class="sec">বিভাগ ও শ্রেণি</h2><p class="sub">বিভাগ শুধু নবম শ্রেণি থেকে উপরের শ্রেণির জন্য। ষষ্ঠ থেকে অষ্টম শ্রেণিতে কোনো বিভাগ নেই।</p><div class="grid c2">'+
+  '<div class="card"><h3>বিভাগ (নবম শ্রেণি থেকে)</h3><p>'+DB.departments.map(function(d){return esc(d.name)}).join("<br>")+'</p></div>'+
   '<div class="card"><h3>শ্রেণি</h3><p>'+DB.classes.map(function(c){return esc(className(c.id))}).join("<br>")+'</p></div>'+
  '</div></section>'+
  '<div class="appcard"><div class="phone">📱</div><div class="grow">'+
@@ -611,7 +656,7 @@ function vAdmission(){var s=DB.settings;
  '<div class="grid c2"><div class="card"><form id="admForm">'+
  '<label class="f">শিক্ষার্থীর নাম *<input name="name" required placeholder="পুরো নাম"></label>'+
  '<div class="row c2"><label class="f">ভর্তি হতে চান কোন শ্রেণিতে *<select name="classId" required>'+classOptions()+'</select></label>'+
- '<label class="f">বিভাগ<select name="department">'+DB.departments.map(function(d){return '<option>'+esc(d.name)+"</option>"}).join("")+'</select></label></div>'+
+ deptFieldHtml("",DB.classes.length?DB.classes[0].id:"")+'</div>'+
  '<div class="row c2"><label class="f">জন্ম তারিখ<input type="date" name="dob"></label>'+
  '<label class="f">আগের স্কুল<input name="prevSchool" placeholder="আগের স্কুলের নাম"></label></div>'+
  '<div class="row c2"><label class="f">অভিভাবকের নাম *<input name="guardian" required></label>'+
@@ -649,7 +694,7 @@ function resultHtml(r){
    return {id:x.id,t:Object.values(x.marks).reduce(function(a,b){return a+(Number(b)||0)},0)}}).sort(function(a,b){return b.t-a.t});
  var merit=peers.findIndex(function(p){return p.id===r.id})+1;
  return '<div class="card" style="margin-top:16px"><h3>'+esc(stu.name)+'</h3>'+
- '<p>রোল: <b>'+esc(stu.roll)+'</b> • '+esc(className(stu.classId))+'<br>'+esc(exam.name)+'</p>'+
+ '<p>রোল: <b>'+esc(stu.roll)+'</b> • '+esc(className(stu.classId))+(deptOf(stu)?' • বিভাগ: '+esc(deptOf(stu)):"")+'<br>'+esc(exam.name)+'</p>'+
  '<div class="tblwrap" style="margin:14px 0"><table><tr><th>বিষয়</th><th>পূর্ণমান</th><th>প্রাপ্ত নম্বর</th><th>গ্রেড</th></tr>'+rows+"</table></div>"+
  '<div class="stats" style="margin:0;grid-template-columns:repeat(3,1fr)">'+
  '<div class="stat"><b>'+total+'</b><span>মোট নম্বর</span></div>'+
@@ -817,12 +862,13 @@ function vStudent(){
    '<div class="stat"><b>'+pct2+'%</b><span>উপস্থিতি</span></div></div>'+
    '<div class="card"><div class="profilehead"><div class="avatar">'+esc(String(stu.name||"?").trim().charAt(0))+'</div>'+
    '<div><h3 style="font-size:22px;margin:0">'+esc(stu.name)+'</h3>'+
-   '<p>'+esc(className(stu.classId))+' • রোল '+esc(stu.roll)+'</p>'+
+   '<p>'+esc(className(stu.classId))+(deptOf(stu)?' • '+esc(deptOf(stu)):"")+' • রোল '+esc(stu.roll)+'</p>'+
    '<span class="tag ok">Student ID: '+esc(stu.studentId)+"</span></div></div>"+
    '<div class="kv">'+
-   [["Student ID",stu.studentId],["রোল নম্বর",stu.roll],["শ্রেণি",className(stu.classId)],
-    ["অভিভাবক",stu.guardian||"—"],["মোবাইল",stu.phone||"—"],["ইমেইল",stu.email||"দেওয়া হয়নি"],
-    ["জন্ম তারিখ",stu.dob||"—"],["ভর্তির তারিখ",stu.admissionDate||"—"],["ঠিকানা",stu.address||"—"]]
+   [["Student ID",stu.studentId],["রোল নম্বর",stu.roll],["শ্রেণি",className(stu.classId)]]
+    .concat(hasDepartment(stu.classId)?[["বিভাগ",deptOf(stu)||"নির্ধারিত নয়"]]:[])
+    .concat([["অভিভাবক",stu.guardian||"—"],["মোবাইল",stu.phone||"—"],["ইমেইল",stu.email||"দেওয়া হয়নি"],
+    ["জন্ম তারিখ",stu.dob||"—"],["ভর্তির তারিখ",stu.admissionDate||"—"],["ঠিকানা",stu.address||"—"]])
     .map(function(k){return "<div><small>"+k[0]+"</small><b>"+esc(k[1])+"</b></div>"}).join("")+
    "</div></div>";
  }
@@ -830,7 +876,7 @@ function vStudent(){
   '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+
   '<h2 class="sec" style="flex:1">স্বাগতম, '+esc(stu.name)+'</h2>'+
   '<button class="btn ghost small" data-act="stuLogout">লগআউট</button></div>'+
-  '<p class="sub">'+esc(className(stu.classId))+' • রোল '+esc(stu.roll)+' • Student ID: <b>'+esc(stu.studentId)+"</b></p>"+
+  '<p class="sub">'+esc(className(stu.classId))+(deptOf(stu)?' • বিভাগ: '+esc(deptOf(stu)):"")+' • রোল '+esc(stu.roll)+' • Student ID: <b>'+esc(stu.studentId)+"</b></p>"+
   (!stu.password||stu.password===stu.studentId?'<div class="noticebar" style="margin:0 0 14px">🔐 আপনার পাসওয়ার্ড এখনো Student ID-ই আছে। নিরাপত্তার জন্য <b>পাসওয়ার্ড</b> ট্যাব থেকে বদলে নিন।</div>':"")+
   stuTabsHtml()+inner+"</section></div>"}
 
@@ -845,7 +891,9 @@ function docFragment(type,stu){
   '<div style="text-align:center"><div style="border-top:1px solid #333;padding-top:6px;min-width:170px">শ্রেণি শিক্ষকের স্বাক্ষর</div></div>'+
   '<div style="text-align:center"><div style="border-top:1px solid #333;padding-top:6px;min-width:170px">প্রধান শিক্ষকের স্বাক্ষর ও সিল</div></div></div>';
  var rows=[["নাম",stu.name],["Student ID",stu.studentId],["রোল নম্বর",stu.roll],
-  ["শ্রেণি",className(stu.classId)],["অভিভাবক",stu.guardian||"—"],["মোবাইল",stu.phone||"—"]];
+  ["শ্রেণি",className(stu.classId)]]
+  .concat(hasDepartment(stu.classId)?[["বিভাগ",deptOf(stu)||"নির্ধারিত নয়"]]:[])
+  .concat([["অভিভাবক",stu.guardian||"—"],["মোবাইল",stu.phone||"—"]]);
  if(type==="idcard"){
   return '<div style="max-width:370px;margin:0 auto;background:#fff;color:#1c2b3a;border:2px solid #123a5f;border-radius:18px;overflow:hidden;font-family:\'Hind Siliguri\',sans-serif">'+
    '<div style="background:linear-gradient(135deg,#123a5f,#0e7c7b);color:#fff;text-align:center;padding:16px 12px">'+
@@ -855,7 +903,7 @@ function docFragment(type,stu){
    '<div style="padding:18px;text-align:center">'+
    '<div style="width:96px;height:112px;margin:0 auto 12px;border:2px dashed #9db0c3;border-radius:12px;display:grid;place-items:center;color:#5b6b7c;font-size:13px;padding:6px">ছবি<br>এখানে<br>লাগান</div>'+
    '<div style="font-size:21px;font-weight:700">'+esc(stu.name)+'</div>'+
-   '<div style="color:#0e7c7b;font-weight:700;margin-bottom:12px">'+esc(className(stu.classId))+'</div>'+
+   '<div style="color:#0e7c7b;font-weight:700;margin-bottom:12px">'+esc(className(stu.classId))+(deptOf(stu)?' • '+esc(deptOf(stu)):"")+'</div>'+
    '<table style="width:100%;border-collapse:collapse;text-align:left;font-size:15px">'+
    rows.slice(1).concat([["জন্ম তারিখ",stu.dob||"—"],["ঠিকানা",stu.address||"—"]]).map(function(r){
      return '<tr><td style="padding:6px 4px;border-bottom:1px solid #e3ebf3;color:#5b6b7c;width:38%">'+r[0]+
@@ -870,11 +918,11 @@ function docFragment(type,stu){
  var body=type==="joining"
   ?'<p>এই মর্মে প্রত্যয়ন করা যাচ্ছে যে, <b>'+esc(stu.name)+'</b> (Student ID: <b>'+esc(stu.studentId)+
    '</b>, রোল: <b>'+esc(stu.roll)+'</b>) অত্র প্রতিষ্ঠানের <b>'+esc(className(stu.classId))+
-   '</b>-তে যথাযথভাবে ভর্তি হয়েছেন'+(stu.admissionDate?', ভর্তির তারিখ: <b>'+esc(stu.admissionDate)+'</b>':"")+'।</p>'+
+   '</b>'+(deptOf(stu)?' (<b>'+esc(deptOf(stu))+'</b> বিভাগ)':"")+'-তে যথাযথভাবে ভর্তি হয়েছেন'+(stu.admissionDate?', ভর্তির তারিখ: <b>'+esc(stu.admissionDate)+'</b>':"")+'।</p>'+
    '<p>তিনি এখন থেকে অত্র প্রতিষ্ঠানের একজন নিয়মিত শিক্ষার্থী। স্কুলের সকল নিয়ম-কানুন মেনে চলার জন্য তাকে নির্দেশ দেওয়া হলো। আমরা তার উজ্জ্বল ভবিষ্যৎ কামনা করি।</p>'
   :'<p>এই মর্মে প্রত্যয়ন করা যাচ্ছে যে, <b>'+esc(stu.name)+'</b> (Student ID: <b>'+esc(stu.studentId)+
    '</b>, রোল: <b>'+esc(stu.roll)+'</b>) অত্র প্রতিষ্ঠানের <b>'+esc(className(stu.classId))+
-   '</b>-র একজন নিয়মিত শিক্ষার্থী ছিলেন'+(stu.admissionDate?', ভর্তির তারিখ: <b>'+esc(stu.admissionDate)+'</b>':"")+'।</p>'+
+   '</b>'+(deptOf(stu)?' (<b>'+esc(deptOf(stu))+'</b> বিভাগ)':"")+'-র একজন নিয়মিত শিক্ষার্থী ছিলেন'+(stu.admissionDate?', ভর্তির তারিখ: <b>'+esc(stu.admissionDate)+'</b>':"")+'।</p>'+
    '<p>অধ্যয়নকালে তার আচরণ ও চরিত্র ভালো ছিল। প্রতিষ্ঠানের সকল পাওনা পরিশোধ সাপেক্ষে তাকে এই ছাড়পত্র প্রদান করা হলো। আমরা তার উজ্জ্বল ভবিষ্যৎ কামনা করি।</p>';
  return '<div style="max-width:700px;margin:0 auto;background:#fff;color:#1c2b3a;border:1px solid #d9e2ec;border-radius:14px;padding:30px 28px;font-family:\'Hind Siliguri\',sans-serif;line-height:1.75">'+
   head+
@@ -903,8 +951,8 @@ function downloadDoc(type,stu){
 
 /* ===== Admin ===== */
 var COLS={
- students:{label:"শিক্ষার্থী",fields:[["name","নাম","text",1],["studentId","Student ID (লগইন আইডি — খালি রাখলে অটো হবে)","text"],["roll","রোল","text",1],["classId","শ্রেণি","class"],["guardian","অভিভাবক","text"],["phone","মোবাইল","text"],["email","ইমেইল (পাসওয়ার্ড রিকভারির জন্য)","email"],["dob","জন্ম তারিখ","date"],["admissionDate","ভর্তির তারিখ","date"],["address","ঠিকানা","textarea"],["password","পাসওয়ার্ড (খালি রাখলে Student ID-ই হবে)","text"]],
-   line:function(x){return["Student ID: "+(x.studentId||"—")+" • রোল "+x.roll+" • "+className(x.classId),
+ students:{label:"শিক্ষার্থী",fields:[["name","নাম","text",1],["studentId","Student ID (লগইন আইডি — খালি রাখলে অটো হবে)","text"],["roll","রোল","text",1],["classId","শ্রেণি","class"],["department","বিভাগ (নবম শ্রেণি থেকে)","department"],["guardian","অভিভাবক","text"],["phone","মোবাইল","text"],["email","ইমেইল (পাসওয়ার্ড রিকভারির জন্য)","email"],["dob","জন্ম তারিখ","date"],["admissionDate","ভর্তির তারিখ","date"],["address","ঠিকানা","textarea"],["password","পাসওয়ার্ড (খালি রাখলে Student ID-ই হবে)","text"]],
+   line:function(x){return["Student ID: "+(x.studentId||"—")+" • রোল "+x.roll+" • "+className(x.classId)+(deptOf(x)?" • বিভাগ: "+deptOf(x):""),
     "অভিভাবক: "+(x.guardian||"—")+" • "+(x.phone||"")+(x.email?" • ✉️ "+x.email:" • ইমেইল দেওয়া হয়নি"),
     "পাসওয়ার্ড: "+(x.password||x.studentId||"—")+(x.recoveryCode&&x.recoveryExpiry>Date.now()?" • Recovery Code: "+x.recoveryCode:"")]}},
  teachers:{label:"শিক্ষক",fields:[["name","নাম","text",1],["subject","বিষয়","text"],["phone","মোবাইল","text"]],
@@ -989,7 +1037,7 @@ function vDashboard(){
  '<section class="block"><h3>সাম্প্রতিক আবেদন</h3>'+(DB.applications.length?DB.applications.slice(-5).reverse().map(appRow).join(""):'<div class="empty">এখনো কোনো আবেদন আসেনি। Admission পেজ থেকে আবেদন করলে এখানে দেখা যাবে।</div>')+"</section>"}
 function appRow(a){
  return '<div class="itemrow"><div class="grow"><b class="t">'+esc(a.name)+' '+statusTag(a.status)+' '+(a.paid?statusTag("paid"):statusTag("unpaid"))+'</b>'+
- '<small>'+esc(a.trackingId)+' • '+esc(className(a.classId))+' • '+(a.department?esc(a.department)+" • ":"")+'অভিভাবক: '+esc(a.guardian||"—")+'</small>'+
+ '<small>'+esc(a.trackingId)+' • '+esc(className(a.classId))+' • '+(deptOf(a)?"বিভাগ: "+esc(deptOf(a))+" • ":"")+'অভিভাবক: '+esc(a.guardian||"—")+'</small>'+
   '<small>📞 '+esc(a.phone||"")+(a.email?" • ✉️ "+esc(a.email):"")+(a.prevSchool?" • আগের স্কুল: "+esc(a.prevSchool):"")+(a.trx?" • "+esc(a.payMethod||"")+" Trx: "+esc(a.trx):"")+'</small></div>'+
  '<div class="actions">'+
  (a.status!=="admitted"?'<button class="btn small" data-app="admit" data-id="'+a.id+'">ভর্তি নিশ্চিত</button>':"")+
@@ -1004,7 +1052,8 @@ function vApplications(){
  (list.length?list.slice().reverse().map(appRow).join(""):'<div class="empty">এই অবস্থায় কোনো আবেদন নেই।</div>')}
 function vCollection(key){
  var c=COLS[key];
- return '<div style="display:flex;gap:10px;align-items:center;margin-bottom:14px"><h3 style="flex:1;margin:0">'+c.label+' ('+DB[key].length+')</h3>'+
+ return (key==="departments"?'<div class="noticebar" style="margin:0 0 14px">বিভাগ শুধু নবম শ্রেণি থেকে উপরের শ্রেণির শিক্ষার্থীদের জন্য। ষষ্ঠ, সপ্তম ও অষ্টম শ্রেণিতে বিভাগ দেখানো হবে না।</div>':"")+
+ '<div style="display:flex;gap:10px;align-items:center;margin-bottom:14px"><h3 style="flex:1;margin:0">'+c.label+' ('+DB[key].length+')</h3>'+
  '<button class="btn small" data-add="'+key+'">+ নতুন যোগ করুন</button></div>'+
  '<input class="searchbar" placeholder="খুঁজুন…" data-search="'+key+'">'+
  '<div id="list-'+key+'">'+collectionRows(key,"")+"</div>"}
@@ -1068,21 +1117,22 @@ function vAdmin(){
 /* ===== Modal forms ===== */
 function openModal(html){$("sheet").innerHTML=html;$("modal").classList.add("open")}
 function closeModal(){$("modal").classList.remove("open")}
-function fieldHtml(f,val){
+function fieldHtml(f,val,item){
  var name=f[0],label=f[1],type=f[2],req=f[3]?" required":"";
  if(type==="textarea")return '<label class="f">'+label+'<textarea name="'+name+'"'+req+">"+esc(val||"")+"</textarea></label>";
  if(type==="class")return '<label class="f">'+label+'<select name="'+name+'">'+classOptions(val)+"</select></label>";
+ if(type==="department")return deptFieldHtml(val,item&&item.classId?item.classId:(DB.classes.length?DB.classes[0].id:""));
  if(type==="classAll")return '<label class="f">'+label+'<select name="'+name+'"><option value="all"'+(!val||val==="all"?" selected":"")+'>সব শ্রেণি</option>'+classOptions(val)+"</select></label>";
  if(type==="student"||type==="studentOpt")return '<label class="f">'+label+'<select name="'+name+'">'+
   (type==="studentOpt"?'<option value="">— কেউ নির্দিষ্ট নয় —</option>':"")+
-  DB.students.map(function(st){return '<option value="'+st.id+'"'+(st.id===val?" selected":"")+">"+esc(st.studentId||"")+" — "+esc(st.name)+" (রোল "+esc(st.roll)+", "+esc(className(st.classId))+")</option>"}).join("")+"</select></label>";
+  DB.students.map(function(st){return '<option value="'+st.id+'"'+(st.id===val?" selected":"")+">"+esc(st.studentId||"")+" — "+esc(st.name)+" (রোল "+esc(st.roll)+", "+esc(className(st.classId))+(deptOf(st)?", "+esc(deptOf(st)):"")+")</option>"}).join("")+"</select></label>";
  if(type.indexOf("select:")===0)return '<label class="f">'+label+'<select name="'+name+'">'+type.slice(7).split(",").map(function(o){
    return '<option'+(o===val?" selected":"")+">"+esc(o)+"</option>"}).join("")+"</select></label>";
  return '<label class="f">'+label+'<input name="'+name+'" type="'+type+'" value="'+esc(val==null?"":val)+'"'+req+"></label>"}
 function openItemForm(key,id){
  var c=COLS[key],item=id?DB[key].find(function(x){return x.id===id}):{};
  openModal("<h3>"+(id?"সম্পাদনা: ":"নতুন ")+c.label+'</h3><form id="itemForm" data-key="'+key+'" data-id="'+(id||"")+'">'+
-  c.fields.map(function(f){return fieldHtml(f,item[f[0]])}).join("")+
+  c.fields.map(function(f){return fieldHtml(f,item[f[0]],item)}).join("")+
   '<div class="actions"><button class="btn" type="submit" style="flex:1">সেভ করুন</button>'+
   '<button class="btn ghost" type="button" data-act="closeModal">বাতিল</button></div></form>')}
 function openExamForm(id){
@@ -1121,7 +1171,9 @@ function render(){
 function formData(form){var o={};new FormData(form).forEach(function(v,k){o[k]=v});return o}
 function bindForms(){
  var f;
+ bindDeptToggle($("admForm"));bindDeptToggle($("itemForm"));
  if(f=$("admForm"))f.onsubmit=function(e){e.preventDefault();var d=formData(e.target);
+  if(!hasDepartment(d.classId))d.department="";
   var tid="AURA-"+Math.random().toString(36).slice(2,8).toUpperCase();
   DB.applications.push({id:uid("app"),trackingId:tid,name:d.name,classId:d.classId,department:d.department,
    dob:d.dob,prevSchool:d.prevSchool,guardian:d.guardian,phone:d.phone,email:d.email,address:d.address,
@@ -1130,7 +1182,7 @@ function bindForms(){
  if(f=$("trackForm"))f.onsubmit=function(e){e.preventDefault();var tid=formData(e.target).tid.trim().toUpperCase();
   var a=DB.applications.find(function(x){return x.trackingId===tid});
   $("trackOut").innerHTML=a?'<div class="itemrow" style="margin:0"><div class="grow"><b class="t">'+esc(a.name)+'</b>'+
-   '<small>'+esc(className(a.classId))+' • আবেদন: '+esc(a.date||"")+'</small>'+
+   '<small>'+esc(className(a.classId))+(deptOf(a)?' • বিভাগ: '+esc(deptOf(a)):"")+' • আবেদন: '+esc(a.date||"")+'</small>'+
    '<small>অবস্থা: '+statusTag(a.status)+' '+(a.paid?statusTag("paid"):statusTag("unpaid"))+"</small></div></div>"
    :'<p style="color:var(--danger);font-weight:600">এই Tracking ID-তে কোনো আবেদন পাওয়া যায়নি। ID ঠিকমতো লিখেছেন কিনা দেখুন।</p>'};
  if(f=$("resForm"))f.onsubmit=function(e){e.preventDefault();var d=formData(e.target);
@@ -1185,6 +1237,8 @@ function bindForms(){
   if(id){item=DB[key].find(function(x){return x.id===id});Object.assign(item,d)}
   else{d.id=uid(key);DB[key].unshift(d);item=d}
   if(key==="students"){
+   if(!hasDepartment(item.classId))item.department="";
+   else if(item.department==null)item.department="";
    item.studentId=uniqueStudentId(item.studentId||("AURA"+(item.roll||"")),item.id);
    if(item.password===item.studentId)item.password=""}
   if(key==="payments"&&item.studentId){var pst=DB.students.find(function(x){return x.id===item.studentId});
@@ -1296,7 +1350,7 @@ document.addEventListener("click",function(e){
     var maxRoll=DB.students.filter(function(s){return s.classId===a.classId})
       .reduce(function(m,s){return Math.max(m,Number(s.roll)||0)},0);
     var newRoll=String(maxRoll+1),newSid=uniqueStudentId("AURA"+newRoll);
-    DB.students.push({id:uid("st"),studentId:newSid,password:"",email:a.email||"",name:a.name,roll:newRoll,classId:a.classId,guardian:a.guardian,phone:a.phone,dob:a.dob||"",admissionDate:todayStr(),address:a.address||""});
+    DB.students.push({id:uid("st"),studentId:newSid,password:"",email:a.email||"",name:a.name,roll:newRoll,classId:a.classId,department:deptOf(a),guardian:a.guardian,phone:a.phone,dob:a.dob||"",admissionDate:todayStr(),address:a.address||""});
     toast("ভর্তি নিশ্চিত ✅ রোল: "+newRoll+" • Student ID ও পাসওয়ার্ড: "+newSid)}
    else toast("ভর্তি নিশ্চিত ✅")}
   else if(act==="reject"){a.status="rejected";toast("আবেদন বাতিল করা হয়েছে")}
